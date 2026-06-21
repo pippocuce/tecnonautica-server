@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tecnonautica Remote</title>
+    <style>
+        :root { --primary: #2196F3; --danger: #f44336; --warning: #ff9800; --success: #4CAF50; --dark: #1a1a2e; --light: #16213e; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--dark); color: #fff; min-height: 100vh; }
+        .login-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .login-box { background: var(--light); padding: 40px; border-radius: 20px; width: 100%; max-width: 400px; text-align: center; }
+        .login-box h1 { color: var(--primary); margin-bottom: 10px; }
+        input { width: 100%; padding: 15px; margin: 10px 0; border-radius: 10px; border: 1px solid #444; background: #0f3460; color: #fff; font-size: 16px; text-align: center; letter-spacing: 8px; }
+        button { width: 100%; padding: 15px; border: none; border-radius: 10px; background: var(--primary); color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 20px; }
+        button:disabled { opacity: 0.5; }
+        .error { color: var(--danger); margin-top: 15px; }
+        .app-screen { display: none; padding: 20px; padding-bottom: 80px; }
+        .app-header { text-align: center; padding: 15px; background: var(--light); border-radius: 15px; margin-bottom: 15px; }
+        .connection-badge { display: inline-flex; align-items: center; gap: 8px; padding: 5px 15px; border-radius: 20px; background: #0f3460; font-size: 13px; margin-top: 10px; }
+        .connection-badge.online { background: rgba(76,175,80,0.2); color: var(--success); }
+        .connection-badge.offline { background: rgba(244,67,54,0.2); color: var(--danger); }
+        .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; }
+        .card { background: var(--light); border-radius: 15px; padding: 20px; border-left: 4px solid var(--primary); }
+        .card.alarm { border-left-color: var(--danger); }
+        .card.warning { border-left-color: var(--warning); }
+        .value-big { font-size: 2.5em; font-weight: bold; color: var(--primary); text-align: center; }
+        .values-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        .channel-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .channel-btn { padding: 15px; text-align: center; border-radius: 10px; background: #0f3460; cursor: pointer; font-size: 13px; }
+        .channel-btn.on { background: var(--success); }
+        .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; justify-content: center; }
+        .btn-action { padding: 12px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 13px; }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-warning { background: var(--warning); color: #fff; }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .alarm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+        .alarm-item { padding: 10px 5px; text-align: center; background: #0f3460; border-radius: 8px; font-size: 11px; }
+        .alarm-item .ind { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-top: 5px; }
+        .toast { position: fixed; top: 20px; right: 20px; padding: 15px 25px; border-radius: 10px; background: var(--danger); color: #fff; font-weight: bold; z-index: 1000; display: none; }
+        .last-update { text-align: center; color: #666; font-size: 12px; margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="login-screen" id="loginScreen">
+        <div class="login-box">
+            <h1>Tecnonautica</h1>
+            <p>Controllo remoto imbarcazione</p>
+            <input type="text" id="boatId" placeholder="ID Barca" maxlength="20" style="letter-spacing:2px">
+            <input type="password" id="pin" placeholder="PIN" maxlength="6">
+            <button onclick="connect()" id="connectBtn">Connetti</button>
+            <div class="error" id="loginError"></div>
+        </div>
+    </div>
+    
+    <div class="app-screen" id="appScreen">
+        <div class="app-header">
+            <h2>Tecnonautica Remote</h2>
+            <div class="connection-badge offline" id="connBadge">
+                <span class="dot"></span>
+                <span id="connText">Connessione...</span>
+            </div>
+        </div>
+        
+        <div class="grid" id="mainGrid">
+            <div class="card" id="card-pm">
+                <h2>Strumenti</h2>
+                <div class="values-grid">
+                    <div><div class="value-big" id="v1">--</div><div style="text-align:center;color:#aaa;font-size:12px">Tensione 1 (V)</div></div>
+                    <div><div class="value-big" id="a1">--</div><div style="text-align:center;color:#aaa;font-size:12px">Amperaggio 1 (A)</div></div>
+                    <div><div class="value-big" id="v2">--</div><div style="text-align:center;color:#aaa;font-size:12px">Tensione 2 (V)</div></div>
+                    <div><div class="value-big" id="a2">--</div><div style="text-align:center;color:#aaa;font-size:12px">Amperaggio 2 (A)</div></div>
+                </div>
+            </div>
+            
+            <div class="card" id="card-t1">
+                <h2>Switch Panel</h2>
+                <div class="channel-grid" id="grid-t1"></div>
+            </div>
+            
+            <div class="card" id="card-sl">
+                <h2>Luci di Bordo</h2>
+                <div class="channel-grid" id="grid-sl"></div>
+                <div class="btn-row"><button class="btn-action btn-primary" onclick="cmd('SL',0,'MA','')">Master ON/OFF</button></div>
+            </div>
+            
+            <div class="card alarm" id="card-al">
+                <h2>Allarmi</h2>
+                <div class="alarm-grid" id="grid-al"></div>
+                <div class="btn-row">
+                    <button class="btn-action btn-primary" onclick="cmd('AL',0,'CL','')">Clear</button>
+                    <button class="btn-action btn-warning" onclick="cmd('AL',0,'FD','')">Anchor</button>
+                    <button class="btn-action btn-warning" onclick="cmd('AL',0,'NA','')">Nav</button>
+                </div>
+            </div>
+            
+            <div class="card warning" id="card-sp">
+                <h2>Warning</h2>
+                <div class="channel-grid" id="grid-sp"></div>
+            </div>
+        </div>
+        
+        <div class="last-update" id="lastUpdate">Aggiornamento: mai</div>
+    </div>
+    
+    <div class="toast" id="toast"></div>
+    
+    <script>
+        let ws = null, boatId = '', lastState = null;
+        
+        function connect() {
+            boatId = document.getElementById('boatId').value.trim();
+            const pin = document.getElementById('pin').value.trim();
+            const btn = document.getElementById('connectBtn');
+            const err = document.getElementById('loginError');
+            
+            if (!boatId || !pin) { err.textContent = 'Inserisci ID Barca e PIN'; return; }
+            
+            btn.disabled = true;
+            err.textContent = '';
+            
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${window.location.host}`);
+            
+            ws.onopen = () => ws.send(JSON.stringify({ type: 'client_auth', boatId, pin }));
+            
+            ws.onmessage = (e) => {
+                const msg = JSON.parse(e.data);
+                if (msg.type === 'auth_ok') {
+                    document.getElementById('loginScreen').style.display = 'none';
+                    document.getElementById('appScreen').style.display = 'block';
+                    initUI();
+                    updateConnection(true);
+                } else if (msg.type === 'error') {
+                    err.textContent = msg.message;
+                    btn.disabled = false;
+                    ws.close();
+                } else if (msg.type === 'state') {
+                    lastState = JSON.parse(msg.data);
+                    updateUI(lastState);
+                } else if (msg.type === 'alarm') showToast('ALLARME: ' + msg.alarmType);
+            };
+            
+            ws.onclose = () => { updateConnection(false); btn.disabled = false; };
+            ws.onerror = () => { err.textContent = 'Errore connessione'; btn.disabled = false; };
+        }
+        
+        function initUI() {
+            const t1 = document.getElementById('grid-t1');
+            for (let i = 1; i <= 10; i++) t1.innerHTML += `<div class="channel-btn" id="t1-${i}" onclick="toggle('T1',0,${i})">CH${i}</div>`;
+            const sl = document.getElementById('grid-sl');
+            for (let i = 1; i <= 6; i++) sl.innerHTML += `<div class="channel-btn" id="sl-${i}" onclick="toggleLight(${i})">L${i}</div>`;
+            const sp = document.getElementById('grid-sp');
+            for (let i = 1; i <= 10; i++) sp.innerHTML += `<div class="channel-btn" id="sp-${i}">W${i}</div>`;
+            const al = document.getElementById('grid-al');
+            for (let i = 1; i <= 16; i++) al.innerHTML += `<div class="alarm-item" id="al-${i}">A${i}<br><span class="ind"></span></div>`;
+        }
+        
+        function updateUI(state) {
+            if (!state) return;
+            document.getElementById('v1').textContent = state.pm.voltage1.toFixed(1);
+            document.getElementById('a1').textContent = state.pm.current1.toFixed(1);
+            document.getElementById('v2').textContent = state.pm.voltage2.toFixed(1);
+            document.getElementById('a2').textContent = state.pm.current2.toFixed(1);
+            
+            state.t1.channels.forEach((on, i) => { const el = document.getElementById(`t1-${i+1}`); if (el) el.className = on ? 'channel-btn on' : 'channel-btn'; });
+            state.sl.lights.forEach((on, i) => { const el = document.getElementById(`sl-${i+1}`); if (el) el.className = on ? 'channel-btn on' : 'channel-btn'; });
+            state.sp.warnings.forEach((on, i) => { const el = document.getElementById(`sp-${i+1}`); if (el) el.className = on ? 'channel-btn on' : 'channel-btn'; });
+            
+            const colors = { 'D': '#333', 'A': 'var(--danger)', 'C': 'var(--success)', 'R': 'var(--warning)', 'N': '#666' };
+            for (let i = 0; i < 16; i++) {
+                const st = state.al.status[i] || 'D';
+                const el = document.getElementById(`al-${i+1}`);
+                if (el) { el.querySelector('.ind').style.background = colors[st] || '#333'; el.className = st === 'A' ? 'alarm-item active' : (st === 'C' ? 'alarm-item cleared' : 'alarm-item'); }
+            }
+            document.getElementById('lastUpdate').textContent = 'Aggiornamento: ' + new Date().toLocaleTimeString();
+        }
+        
+        function updateConnection(online) {
+            const badge = document.getElementById('connBadge');
+            const text = document.getElementById('connText');
+            if (online) { badge.className = 'connection-badge online'; text.textContent = 'Online'; }
+            else { badge.className = 'connection-badge offline'; text.textContent = 'Offline'; }
+        }
+        
+        function cmd(machine, address, command, value) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) { showToast('Offline'); return; }
+            ws.send(JSON.stringify({ type: 'cmd', machine, address, command, value }));
+        }
+        
+        function toggle(machine, addr, ch) {
+            const el = document.getElementById(`${machine.toLowerCase()}-${ch}`);
+            const isOn = el && el.classList.contains('on');
+            cmd(machine, addr, isOn ? 'S' : 'A', ch.toString());
+        }
+        
+        function toggleLight(num) {
+            const el = document.getElementById(`sl-${num}`);
+            const isOn = el && el.classList.contains('on');
+            cmd('SL', 0, isOn ? 'S' : 'U', num.toString());
+        }
+        
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg; t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 3000);
+        }
+    </script>
+</body>
+</html>

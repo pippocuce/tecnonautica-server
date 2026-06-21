@@ -1,0 +1,14 @@
+{
+  "name": "tecnocontrol-server",
+  "version": "1.0.0",
+  "description": "Cloud bridge for Tecnonautica ESP32",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "ws": "^8.14.2",
+    "express": "^4.18.2",
+    "uuid": "^9.0.0"
+  }
+}
